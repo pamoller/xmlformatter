@@ -1,5 +1,7 @@
 import io
 import os
+import subprocess
+import sys
 import unittest
 from context import xmlformatter
 import shutil
@@ -59,6 +61,29 @@ class TestXmlFormatter(unittest.TestCase):
 		self.assertEqual(self.formatter.format_file("t19.xml"), self.readfile("t19.xml"))
 		# Umls erverywhere
 		self.assertEqual(self.formatter.format_file("t30.xml"), self.readfile("t30.xml"))
+
+	def format_stdin(self, data, *args):
+		# Simulate a pipe whose Python text encoding differs from the XML.
+		process = subprocess.Popen(
+			[sys.executable, "-c", "import xmlformatter; xmlformatter.cli()"] + list(args) + ["-"],
+			cwd=os.path.dirname(os.path.abspath(xmlformatter.__file__)),
+			env=dict(os.environ, PYTHONIOENCODING="cp1252"),
+			stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+		)
+		output, errors = process.communicate(data)
+		self.assertEqual(process.returncode, 0, errors)
+		return output
+
+	def test_stdin_utf8(self):
+		data = "<root>кириллицА ä</root>".encode("utf-8")
+		self.assertEqual(self.format_stdin(data, "--outencoding", "UTF-8"), data)
+
+	def test_stdin_encoding(self):
+		data = "<root>кириллица</root>"
+		self.assertEqual(
+			self.format_stdin(data.encode("cp1251"), "--encoding", "cp1251", "--outencoding", "UTF-8"),
+			data.encode("utf-8"),
+		)
 
 	def test_indent_char(self):
 		self.formatter = xmlformatter.Formatter(indent_char="\t", indent="2")
