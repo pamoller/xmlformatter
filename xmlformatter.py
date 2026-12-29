@@ -895,7 +895,9 @@ def cli():
             save_formatter_result(formatter.format_file(infile), formatter, overwrite, infile, outfile)
         elif len(args) > 0:
             if args[0] == "-":
-                save_formatter_result(formatter.format_string("".join(sys.stdin.readlines())), formatter, overwrite, None, outfile)
+                # Let Expat decode the XML using --encoding or the document declaration.
+                source = getattr(sys.stdin, "buffer", sys.stdin)
+                save_formatter_result(formatter.format_string(source.read()), formatter, overwrite, None, outfile)
             else:
                 for input_file in args:
                     save_formatter_result(formatter.format_file(input_file), formatter, overwrite, input_file, outfile)
